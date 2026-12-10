@@ -80,14 +80,13 @@ function draw(tf,g,view,L,R,T,B,x,y){if(!cfg.show||!view.length)return;const sta
  g.globalAlpha=1;g.textAlign="right";g.font="11px system-ui";for(const z of visible(tf)){let yy=y((z.coreLo+z.coreHi)/2);if(yy<T||yy>B)continue;let n=0;const dir=z.bull?1:-1;while(labels.some(v=>Math.abs(v-yy)<12)&&n++<3)yy+=dir*12;if(yy<T||yy>B||labels.some(v=>Math.abs(v-yy)<12))continue;labels.push(yy);g.fillStyle=colors[z.grade][z.bull?0:1];g.fillText(names[z.grade]+" "+range(z),R-3,yy);}
  g.restore();
 }
-function init(){
+function init(refreshReport){
  const e=document.getElementById("zoneSettings");if(!e)return;
  const bind=(id,cb)=>document.getElementById(id).onchange=ev=>cb(ev.target);
  bind("zoneShow",t=>{cfg.show=t.checked;TF.forEach(drawChart);});for(const k of ["half","q3","avg","peak","fringe"])bind("zone-"+k,t=>{cfg[k]=t.checked;TF.forEach(drawChart);});
- for(let i=0;i<4;i++)bind("zone-grade"+i,t=>{if(t.checked)cfg.grades.add(i);else cfg.grades.delete(i);renderTable();TF.forEach(drawChart);document.getElementById("aiText").textContent=windowZoneReport();});
+ for(let i=0;i<4;i++)bind("zone-grade"+i,t=>{if(t.checked)cfg.grades.add(i);else cfg.grades.delete(i);renderTable();TF.forEach(drawChart);refreshReport();});
  for(const tf of frames)bind("zone-tf"+tf,t=>{if(t.checked)cfg.enabled.add(tf);else cfg.enabled.delete(tf);render();});
  bind("zoneLength",t=>{cfg.length=Math.max(1,Math.min(20,Math.round(+t.value||5)));t.value=cfg.length;render();});bind("zoneMitigation",t=>{cfg.mitigation=t.value;render();});bind("zoneMerge",t=>{cfg.merge=t.checked;render();});
 }
-function windowZoneReport(){return reportMain();}
 return {inventory,mergeZones,histogram,binSum,touches,prepare,draw,report,init,cfg};
 })();
