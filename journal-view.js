@@ -8,7 +8,7 @@ const protocol=`새 대화 시작 방법
 2. 최신 분석이면 사용자가 가격 데이터를 갱신했는지 확인하고 GPT 데이터 화면을 읽는다. 과거 리플레이면 분석 시점 이후 기록과 결과는 읽거나 판단에 사용하지 않는다.
 3. 이전 분석을 반복하지 말고 현재 달라진 흐름과 판단 변경 조건을 분석한다. 원본 지표와 대조되지 않은 라벨/후보를 확정 사실로 취급하지 않는다.
 4. 새 분석을 저장할 때 연결된 GitHub secom3-tech/btc-trend-lab의 journal/ 아래에 새 Markdown 파일을 생성하고 journal/index.json에 id, title, asOf(KST), status, path 항목을 추가한다. 기존 분석의 후속 관찰/복기는 원본 내용을 보존하고 끝에 추가한다. 자료에 없는 결과는 미확인으로 둔다.
-5. 사용자의 의견이나 GPT의 해석은 가설로 기록하고 여러 사례 검증 전에는 매뉴얼을 변경하지 않는다. 매뉴얼 원본은 indicators-v02.js의 manual이며 웹앱과 GPT 데이터가 함께 참조한다.
+5. 사용자의 의견이나 GPT의 해석은 가설로 기록하고 여러 사례 검증 전에는 매뉴얼을 변경하지 않는다. MTF 존 v12.7은 사용자의 운용 기준에 따라 15분봉 기준 존 목록만 분석에 사용한다. 다른 차트의 존은 중복 평가하지 않는다. 가격대 일치는 사용자 확인이며 세부 거래량 등은 대조 전이다. 매뉴얼 원본은 indicators-v02.js의 manual이며 웹앱과 GPT 데이터가 함께 참조한다.
 6. 저장소와 기록은 공개 상태다. 계좌·거래 규모·API 키 등 사적인 정보는 기록하지 않는다. GitHub 연결이나 쓰기 권한이 없다면 저장했다고 말하지 말고 사용자에게 기록 텍스트를 제공한다.`;
 let entries=[], mode="handoff", currentText="", loaded=false, serial=0, loadSerial=0;
 const manual=()=>document.querySelector("#manualPanel pre")?.textContent||"매뉴얼을 불러오지 못함. 기존 GPT 데이터 화면을 확인할 것.";
