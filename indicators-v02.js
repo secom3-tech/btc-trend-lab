@@ -69,7 +69,7 @@ function cycle(a){
  if(!finite(r))continue;
  if(r<50){if(!finite(c.anchor)||!finite(r1)||r1>=50||l<c.anchor){c.anchor=l;c.ab=i;}}
  const emit=(type,bar,px)=>{const e={code:type*dir,i:bar,px:px*dir,confirmed:i,partial:!!b.partial,first:bar,moves:[]};events.push(e);codes.push(e.code);return e;};
- const move=(e,bar,px)=>{if(!e)return;if(e.i!==bar)e.moves.push({i:e.i,px:e.px});e.i=bar;e.px=px*dir;e.movedAt=i;e.movingPartial=!!b.partial;};
+ const move=(e,bar,px)=>{if(!e|| (e.i===bar&&e.px===px*dir))return;if(e.i!==bar)e.moves.push({i:e.i,px:e.px});e.i=bar;e.px=px*dir;e.movedAt=i;e.movingPartial=!!b.partial;};
  const pbStart=k<80&&k1>=80,pbEnd=k>=80&&k1<80,judge=k<50&&k1>=50,stExt=k<=20;
  if(c.on){
  if(h>c.ext){c.ext=h;c.extBar=i;}
@@ -160,7 +160,7 @@ function background(tf,g,view,L,R,T,B,x,y,low,high){
 function foreground(tf,g,view,L,R,T,B,x,y){
  const p=prepared[tf];if(!p)return;const offset=p.a.length-view.length;
  g.save();g.beginPath();g.rect(L,T,R-L,B-T);g.clip();
- if(cfg.cloud){for(const [k,col] of [["t","#4987f5"],["k","#df6262"],["a","#94c7a0"],["b","#d4a2a0"],["chikou","#65ba72"]])series(g,view,x,y,(_,i)=>NaN,col); // actual indexed series below
+ if(cfg.cloud){
  for(const [key,col] of [["t","#4987f5"],["k","#df6262"],["a","#94c7a0"],["b","#d4a2a0"],["chikou","#65ba72"]])series(g,view.map((b,i)=>p.cloud[offset+i]),x,y,z=>z?.[key],col,.9);}
  if($("hma").checked)for(const t of cfg.selected){if(t===tf&&cfg.length===200)continue;series(g,view,x,y,b=>mappedHma(t,b),colors[frames.indexOf(t)],1);}
  if(cfg.signals){for(let i=0;i<view.length;i++){const s=p.signals[offset+i];if(!s?.l&&!s?.s)continue;const yy=y(s.l?view[i].l:view[i].h)+(s.l?6:-6);g.globalAlpha=view[i].partial?.55:.95;g.fillStyle=s.l?"#a4ff64":"#ffac56";g.beginPath();g.moveTo(x(i),yy-3);g.lineTo(x(i)+3,yy);g.lineTo(x(i),yy+3);g.lineTo(x(i)-3,yy);g.closePath();g.fill();g.globalAlpha=1;}}
