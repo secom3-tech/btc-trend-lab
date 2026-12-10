@@ -10,7 +10,7 @@ const protocol=`새 대화 시작 방법
 4. 새 분석을 저장할 때 연결된 GitHub secom3-tech/btc-trend-lab의 journal/ 아래에 새 Markdown 파일을 생성하고 journal/index.json에 id, title, asOf(KST), status, path 항목을 추가한다. 기존 분석의 후속 관찰/복기는 원본 내용을 보존하고 끝에 추가한다. 자료에 없는 결과는 미확인으로 둔다.
 5. 사용자의 의견이나 GPT의 해석은 가설로 기록하고 여러 사례 검증 전에는 매뉴얼을 변경하지 않는다. 매뉴얼 원본은 indicators-v02.js의 manual이며 웹앱과 GPT 데이터가 함께 참조한다.
 6. 저장소와 기록은 공개 상태다. 계좌·거래 규모·API 키 등 사적인 정보는 기록하지 않는다. GitHub 연결이나 쓰기 권한이 없다면 저장했다고 말하지 말고 사용자에게 기록 텍스트를 제공한다.`;
-let entries=[], mode="handoff", currentText="", loaded=false, serial=0;
+let entries=[], mode="handoff", currentText="", loaded=false, serial=0, loadSerial=0;
 const manual=()=>document.querySelector("#manualPanel pre")?.textContent||"매뉴얼을 불러오지 못함. 기존 GPT 데이터 화면을 확인할 것.";
 function setStatus(msg){by("journalStatus").textContent=msg}
 function readSections(src){const result=[];let cur={title:"",body:[]};for(const line of src.split(/\r?\n/)){if(/^##\s/.test(line)){if(cur.title||cur.body.length)result.push(cur);cur={title:line.replace(/^##\s+/,""),body:[]};}else cur.body.push(line);}if(cur.title||cur.body.length)result.push(cur);return result;}
@@ -38,10 +38,10 @@ async function display(){
  }catch(err){if(req!==serial)return;renderText((mode==="handoff"?protocol+"\n\n"+manual()+"\n\n":"")+"기록을 불러오지 못함. 원문: journal/"+e.path+"\n"+String(err));setStatus("기록 로딩 실패 · 새로고침 또는 원본 확인");}
 }
 async function refresh(){
- const req=++serial;loaded=false;setStatus("기록 목록 불러오는 중");try{const data=JSON.parse(await fetchText("journal/index.json"));if(req!==serial)return;
+ const req=++loadSerial;++serial;loaded=false;setStatus("기록 목록 불러오는 중");try{const data=JSON.parse(await fetchText("journal/index.json"));if(req!==loadSerial)return;
  if(!Array.isArray(data.entries)||!data.entries.every(safeEntry))throw Error("잘못된 목록 형식");
  const previous=by("journalSelect").value;entries=data.entries.slice().sort((a,b)=>b.asOf.localeCompare(a.asOf)||b.id.localeCompare(a.id));const sel=by("journalSelect");sel.replaceChildren();for(const e of entries){const opt=document.createElement("option");opt.value=e.id;opt.textContent="#"+e.id+" "+e.title+" · "+e.status;sel.append(opt);}sel.value=entries.some(e=>e.id===previous)?previous:entries[0]?.id||"";loaded=true;await display();
- }catch(err){if(req!==serial)return;setStatus("목록 로딩 실패: "+String(err));renderText(protocol+"\n\n"+manual()+"\n\n분석 기록 목록 로딩 실패. GitHub 원본 journal/index.json 확인.");}
+ }catch(err){if(req!==loadSerial)return;setStatus("목록 로딩 실패: "+String(err));renderText(protocol+"\n\n"+manual()+"\n\n분석 기록 목록 로딩 실패. GitHub 원본 journal/index.json 확인.");}
 }
 async function copy(){
  if(!currentText)return;try{await navigator.clipboard.writeText(currentText);setStatus("선택한 기록 텍스트 복사 완료");}catch{const range=document.createRange();range.selectNodeContents(by("journalText"));const s=window.getSelection();s.removeAllRanges();s.addRange(range);setStatus("텍스트 선택 완료 · 직접 복사");}
