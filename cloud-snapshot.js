@@ -4,7 +4,12 @@ window.CloudSnapshot = (() => {
   const cfg=window.BTC_CLOUD_CONFIG;
   const $=id=>document.getElementById(id);
   const bucket='btc-trend-latest', object='latest.txt';
-  let session=null, getSnapshot=null, active=false, locked=false;
+  let session=null, getSnapshot=null, active=false, locked=false, persistence=true;
+  const storageKey='btc-trend-lab:auth:'+String(cfg?.url||'');
+  function readSession(){try{const raw=window.localStorage.getItem(storageKey);if(!raw)return null;const j=JSON.parse(raw);return typeof j.access==='string'&&typeof j.refresh==='string'&&Number.isFinite(j.expires)?j:null;}catch(e){persistence=false;return null}}
+  function storeSession(s){session=s;try{if(s)window.localStorage.setItem(storageKey,JSON.stringify(s));else window.localStorage.removeItem(storageKey);}catch(e){persistence=false}}
+  const withAuthLock=fn=>window.navigator?.locks?.request?window.navigator.locks.request(storageKey,fn):fn();
+  function syncSession(){if(persistence)session=readSession()||(!persistence?session:null);}
   const configured=!!(cfg && /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(cfg.url) && typeof cfg.key==='string' && (cfg.key.startsWith('sb_publishable_') || (cfg.key.startsWith('eyJ') && (()=>{try{return JSON.parse(atob(cfg.key.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).role==='anon'}catch{return false}})())));
   const publicUrl=()=>cfg.url+'/storage/v1/object/public/'+bucket+'/'+object;
   const setStatus=(s,err=false)=>{$('cloudStatus').textContent=s;$('cloudStatus').classList.toggle('error',err)};
@@ -26,14 +31,16 @@ window.CloudSnapshot = (() => {
     if(!j.access_token||!j.refresh_token)throw Error('로그인 응답이 올바르지 않음');
     return {access:j.access_token,refresh:j.refresh_token,expires:Date.now()+1000*(Number(j.expires_in)||3600)};
   }
-  async function token(){
+  async function refreshUnlocked(){
+    syncSession();
     if(!session)throw Error('먼저 저장용 계정으로 로그인해 줘.');
     if(session.expires-Date.now()<60000){
-      try{session=await auth('refresh_token',{refresh_token:session.refresh})}
-      catch(e){session=null;renderButtons();throw Error('로그인이 만료됐어. 다시 로그인해 줘.')}
+      try{storeSession(await auth('refresh_token',{refresh_token:session.refresh}))}
+      catch(e){if([400,401,403].includes(e.status)){storeSession(null);renderButtons();throw Error('로그인이 만료됐어. 다시 로그인해 줘.')}throw e}
     }
     return session.access;
   }
+  async function token(){return withAuthLock(refreshUnlocked)}
   async function readText(){
     const r=await request(publicUrl()+'?v='+Date.now(),{cache:'no-store'});
     const t=await r.text();
@@ -45,7 +52,8 @@ window.CloudSnapshot = (() => {
     return m?Date.parse(m[1]):NaN;
   }
   async function publish(){
-    if(!configured||!session||active||locked)return false;
+    if(!configured||active||locked)return false;
+    syncSession();if(!session){renderButtons();return false;}
     let snap;
     try{snap=getSnapshot();if(!snap||!snap.report||!Number.isFinite(snap.cutoff))throw Error('먼저 누락 없는 최신 바이낸스 데이터를 수집해 줘. 리플레이·내장·CSV 데이터는 저장하지 않아.')}
     catch(e){setStatus(e.message,true);return false}
@@ -61,22 +69,28 @@ window.CloudSnapshot = (() => {
       $('cloudText').textContent=body;$('cloudResult').hidden=false;
       setStatus('공용 데이터 저장 완료 · '+new Date(snap.cutoff).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' KST');
       return true;
-    }catch(e){setStatus('공용 저장 실패: '+e.message,true);return false}
+    }catch(e){if(e.status===401&&session){session.expires=0;storeSession(session);}setStatus('공용 저장 실패: '+e.message,true);return false}
     finally{locked=false;active=false;renderButtons()}
   }
   function init(snapshot){
     getSnapshot=snapshot;
     if(!configured){setStatus('Supabase 연결 준비 완료 · 프로젝트 설정 대기 중');renderButtons();return;}
+    session=readSession();
+    window.addEventListener('storage',e=>{if(e.key===storageKey||e.key===null){syncSession();renderButtons();if(!active)setStatus(session?'로그인 유지 중 · 공용 저장 가능':'로그아웃 상태 · 공개 열람 가능');}});
     $('cloudLink').href=publicUrl();$('cloudLink').hidden=false;
     $('cloudLogin').onclick=async()=>{
       if(active||session)return;active=true;renderButtons();
       const email=$('cloudEmail').value.trim(),password=$('cloudPassword').value;
       $('cloudPassword').value='';
-      try{session=await auth('password',{email,password});setStatus('저장용 계정 로그인 완료. 다음 가격 갱신 시 공용 저장 가능.')}
+      try{await withAuthLock(async()=>storeSession(await auth('password',{email,password})));setStatus(persistence?'로그인 완료 · 이 브라우저에서 로그인 유지됨. 가격 갱신 시 공용 저장 가능.':'로그인 완료 · 브라우저 저장 제한으로 새로고침 시 재로그인 필요.')} 
       catch(e){setStatus('로그인 실패: '+e.message,true)}
       finally{active=false;renderButtons()}
     };
-    $('cloudLogout').onclick=()=>{session=null;$('cloudPassword').value='';renderButtons();setStatus('이 페이지의 저장용 로그인 해제. 공개 데이터 열람은 가능.')};
+    $('cloudLogout').onclick=async()=>{
+      if(active)return;active=true;renderButtons();let failed=false;
+      try{await withAuthLock(async()=>{try{const jwt=await refreshUnlocked();await request(cfg.url+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:cfg.key,Authorization:'Bearer '+jwt},cache:'no-store'})}catch(e){failed=true}finally{storeSession(null)}})}
+      finally{active=false;$('cloudPassword').value='';renderButtons();setStatus(failed?'이 브라우저의 로그인 정보 삭제 완료 · 서버 세션 해제는 확인되지 않음.':'로그아웃 완료 · 다른 기기 로그인에는 영향 없음. 공개 열람 가능.',failed)}
+    };
     $('cloudPublish').onclick=publish;
     $('cloudRead').onclick=async()=>{
       if(active)return;active=true;renderButtons();setStatus('공용 데이터 읽는 중…');
@@ -84,8 +98,8 @@ window.CloudSnapshot = (() => {
       catch(e){setStatus('공용 데이터 읽기 실패: '+e.message,true)}
       finally{active=false;renderButtons()}
     };
-    renderButtons();setStatus('공용 데이터 열람 가능 · 저장하려면 로그인해 줘.');
+    renderButtons();setStatus(session?'로그인 유지 중 · 가격 갱신 시 자동 저장 가능.':'공용 데이터 열람 가능 · 저장하려면 로그인해 줘.');
   }
-  async function afterFetch(){if(configured&&session&&$('cloudAuto').checked)return publish();return false;}
+  async function afterFetch(){if(configured){syncSession();if(session&&$('cloudAuto').checked)return publish();}return false;}
   return {init,afterFetch};
 })();
