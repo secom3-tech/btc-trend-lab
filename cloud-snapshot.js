@@ -56,31 +56,36 @@ window.CloudSnapshot = (() => {
     return rows;
   }
   async function readRecord(){
-    const r=await request(tableUrl()+'?id=eq.1&select=cutoff_ms,app_version,report,rows_gzip_base64,row_count,saved_at',{headers:{apikey:cfg.key},cache:'no-store'});
+    const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),15000);
+    try{
+    const r=await request(tableUrl()+'?id=eq.1&select=cutoff_ms,app_version,report,rows_gzip_base64,row_count,saved_at',{headers:{apikey:cfg.key},cache:'no-store',signal:ctrl.signal});
     const j=await r.json();if(!Array.isArray(j))throw Error('공용 데이터 응답 오류');return j[0]||null;
+    }finally{clearTimeout(timeout)}
   }
   async function readLegacy(){
     const r=await request(publicUrl()+'?v='+Date.now(),{cache:'no-store'});
     const t=await r.text();if(!t.startsWith('BTC Trend Lab 공유 데이터'))throw Error('이전 공용 데이터 형식 오류');return t;
   }
   async function restore(){
-    if(!configured||active)return false;
-    active=true;renderButtons();setStatus('공용 최신 가격 및 분석 데이터 확인 중…');
+    if(!configured||active)return {ok:false,reason:'공용 연결 미설정 또는 작업 중'};
+    active=true;renderButtons();setStatus('공용 최신 가격 및 분석 데이터 확인 중…');let stage='서버 응답';
     try{
       const row=await readRecord();
       if(!row){
         try{$('cloudText').textContent=await readLegacy();$('cloudResult').hidden=false;setStatus('이전 분석 텍스트만 존재 · 가격 갱신 1회 후 차트 자동 복원 가능.')}
         catch(e){setStatus('공용 가격 데이터 없음 · 로그인 후 바이낸스 데이터를 갱신해 줘.')}
-        return false;
+        return {ok:false,reason:'새 형식의 공용 가격 데이터 없음'};
       }
-      if(!Number.isSafeInteger(row.cutoff_ms)||typeof row.report!=='string')throw Error('공용 데이터 메타정보 오류');
-      const rows=await decodeRows(row.rows_gzip_base64);
-      if(rows.length!==row.row_count)throw Error('공용 데이터 봉 수 불일치');
-      const applied=restoreRows(rows,row.cutoff_ms);
+      stage='메타정보 검증';const t=Number(row.cutoff_ms),n=Number(row.row_count);
+      if(!Number.isSafeInteger(t)||!Number.isSafeInteger(n)||typeof row.report!=='string')throw Error('공용 데이터 메타정보 오류');
       $('cloudText').textContent=row.report;$('cloudResult').hidden=false;
-      setStatus((applied?'공용 최신 차트 복원 완료':'공용 분석 텍스트 읽기 완료 · 현재 차트가 같거나 더 최신 또는 수집 중')+' · '+new Date(row.cutoff_ms).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' KST');
-      return applied;
-    }catch(e){setStatus('공용 데이터 불러오기 실패: '+e.message+' · 현재 차트 유지',true);return false}
+      stage='gzip 압축 해제';const rows=await decodeRows(row.rows_gzip_base64);
+      if(rows.length!==n)throw Error('공용 데이터 봉 수 불일치: '+rows.length+'/'+n);
+      stage='차트 적용';const applied=restoreRows(rows,t);
+      $('cloudText').textContent=row.report;$('cloudResult').hidden=false;
+      setStatus((applied?'공용 최신 차트 복원 완료':'공용 분석 텍스트 읽기 완료 · 현재 차트가 같거나 더 최신 또는 수집 중')+' · '+new Date(t).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' KST');
+      return {ok:true,applied,cutoff:t};
+    }catch(e){const reason=stage+' — '+(e.name==='AbortError'?'서버 응답 시간 초과':e.message);setStatus('공용 데이터 불러오기 실패: '+reason+' · 현재 차트 유지',true);return {ok:false,reason}}
     finally{active=false;renderButtons()}
   }
   async function publish(){
@@ -122,7 +127,7 @@ window.CloudSnapshot = (() => {
       finally{active=false;$('cloudPassword').value='';renderButtons();setStatus(failed?'이 브라우저의 로그인 정보 삭제 완료 · 서버 세션 해제는 확인되지 않음.':'로그아웃 완료 · 다른 기기 로그인에는 영향 없음. 공개 열람 가능.',failed)}
     };
     $('cloudPublish').onclick=publish;
-    $('cloudRead').onclick=restore;
+    $('cloudRead').onclick=async()=>{const r=await restore();if(!r.ok&&window.BTC_CLOUD_RESTORE_ERROR)window.BTC_CLOUD_RESTORE_ERROR(r.reason)};
     renderButtons();setStatus(session?'로그인 유지 중 · 가격 갱신 시 자동 저장 가능.':'공용 데이터 열람 가능 · 저장하려면 로그인해 줘.');
   }
   async function afterFetch(){if(configured){syncSession();if(session&&$('cloudAuto').checked)return publish();}return false;}
