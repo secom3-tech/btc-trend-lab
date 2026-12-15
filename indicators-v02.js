@@ -7,12 +7,13 @@ const cfg={length:200,signals:true,cloud:true,fvg:true,vp:true,cycles:true,label
 let prepared={}, hmas={}, gaps=[], currentEnd=0, uiReady=false;
 const fmt=(v,d=0)=>finite(v)?v.toFixed(d):"자료 부족";
 const tfname=t=>t===1440?"1D":t===4320?"3D":t>=60?t/60+"H":t+"m";
-const manual=`분석 매뉴얼 v0.1 (잠정 · 2026-12-10)
+const manual=`분석 매뉴얼 v0.2 (잠정 · 2026-12-15)
 목적: 타점보다 추세의 연속성과 변화 과정 이해. 4H·1H 큰 흐름 → 30m·15m 세부 흐름 → 반대 흐름이 상위봉까지 발전할 조건 → 지지·저항과 진입 후보 순서로 분석한다.
 가격: 고점·저점 갱신, 진행 폭·시간, 조정 깊이, 반등 유지력, 이전 움직임과 비교. 상위봉 우세를 절대 방향으로 취급하지 않는다. 미확정봉과 확정봉을 분리한다.
 시그널: RSI·ADX·DI·스토의 합성 조건이다. 신호 부재는 반대 매매 신호가 아니다. ADX 기울기/DI 이격은 눈에 띄는 변화만 보조적으로 참고하고 중복 점수화하지 않는다.
 CVD: 실제 공격적 체결 Delta=2×taker buy-volume. 1·5·15분 가격 변화 및 순체결량을 함께 비교하고 반등 유지력, 매수·매도 효율, 비대칭을 확인한다. 역행만으로 반전/흡수를 단정하지 않는다. 호가 잔량은 알 수 없다.
-FVG·존·VPVR: 반응 후보 위치이지 지지/저항 보장 아님. 저거래량 구간에서 이탈 후 가속 가능성은 연구 가설. VPVR은 봉 내 균등 안분 근사이며 실제 호가 또는 가격별 체결 데이터가 아니다. 수동 채널은 제공될 때만 참고한다.
+FVG·존·VPVR: 반응 후보 위치이지 지지/저항 보장 아님. 저거래량 구간에서 이탈 후 가속 가능성은 연구 가설. VPVR은 봉 내 균등 안분 근사이며 실제 호가 또는 가격별 체결 데이터가 아니다. 
+채널 작도: 모든 브리핑에서 4H·1H·15m의 실제 OHLC 원자료를 충분히 넓게 조회하여 캔들 차트를 재구성하고 직접 작도한다. 최근 고저점 3개를 기계적으로 잇지 말고 먼저 추세 또는 조정의 시작점과 전체 흐름을 파악한다. 하나의 추세를 하나의 채널로 묶고 내부의 독립적인 소추세는 별도 채널로 그린다. 주요 반전점, 상·하단 반복 터치, 꼬리와 종가 이탈을 검토하고 상단·하단·중단·1/4·3/4선의 가격 반응, 이탈·복귀·리테스트를 확인한다. 큰 채널과 작은 채널의 관계를 FVG·매물대·CVD·추세사이클과 종합한다. 유효한 채널이 없으면 억지로 그리지 않는다. 작도 기준점과 시점별 경계 가격, 후보 여부를 명시하고 실제 캔들 차트 이미지를 브리핑에 첨부한다. 원자료 부족 또는 이미지 생성 불가 시 한계를 명시한다. 채널을 그리기 전에 추세를 파악한다.
 출력: ① 시간대별 현재 추세/위치 ② 이전 분석 대비 변화 ③ 가격·CVD의 힘 ④ 두 방향의 분기 조건 ⑤ 판단을 바꿀 조건과 불확실성. 다음 움직임을 확정적으로 표현하지 않는다.
 복기: 당시 분석 시점·원자료·판단·근거·변경 조건·매뉴얼 버전을 결과 공개 전에 기록한다. 이후 실제 결과와 판단 수정 시점을 별도 추가한다. 원본 분석은 고치지 않는다. 오류/개선 가설은 누적하고 여러 사례 및 미래 미사용 검증 후 매뉴얼을 변경한다.
 현재 연구: CVD 가격 반응 및 상승분 유지력, 존/FVG와 매물대 관계. 확정된 정량적 우위는 없음.
@@ -188,7 +189,7 @@ function init(){
  for(const [id,key] of [["xSig","signals"],["xCloud","cloud"],["xFvg","fvg"],["xVP","vp"],["xCyc","cycles"]])$(id).onchange=()=>{cfg[key]=$(id).checked;TF.forEach(drawChart);};
  $("xCount").onchange=()=>{cfg.labels=Math.max(1,Math.min(30,Math.floor(+$("xCount").value||3)));$("xCount").value=cfg.labels;TF.forEach(drawChart);};
  $("xLen").onchange=()=>{cfg.length=Math.max(2,Math.min(500,Math.floor(+$("xLen").value||200)));$("xLen").value=cfg.length;render();};
- const m=document.createElement("details");m.className="panel";m.id="manualPanel";const sm=document.createElement("summary");sm.textContent="분석 매뉴얼 v0.1 · 수정 전 초안";const pre=document.createElement("pre");pre.style.whiteSpace="pre-wrap";pre.textContent=manual;m.append(sm,pre);$("aiPanel").before(m);
+ const m=document.createElement("details");m.className="panel";m.id="manualPanel";const sm=document.createElement("summary");sm.textContent="분석 매뉴얼 v0.2 · 잠정";const pre=document.createElement("pre");pre.style.whiteSpace="pre-wrap";pre.textContent=manual;m.append(sm,pre);$("aiPanel").before(m);
  const style=document.createElement("style");style.textContent="body.data-only #extraIndicators,body.chart-only #extraIndicators{display:none}#xFrames{display:flex;gap:7px;flex-wrap:wrap}";document.head.append(style);
 }
 return {prepare,background,foreground,report,init,signals,cloud,profile,findGaps,cycle,bucket10h};
