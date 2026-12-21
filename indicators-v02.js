@@ -7,13 +7,22 @@ const cfg={length:200,signals:true,cloud:true,fvg:true,vp:true,cycles:true,label
 let prepared={}, hmas={}, gaps=[], currentEnd=0, uiReady=false;
 const fmt=(v,d=0)=>finite(v)?v.toFixed(d):"자료 부족";
 const tfname=t=>t===1440?"1D":t===4320?"3D":t>=60?t/60+"H":t+"m";
-const manual=`분석 매뉴얼 v0.2 (잠정 · 2026-12-15)
+const manual=`분석 매뉴얼 v0.3 (잠정 · 2026-12-21)
 목적: 타점보다 추세의 연속성과 변화 과정 이해. 4H·1H 큰 흐름 → 30m·15m 세부 흐름 → 반대 흐름이 상위봉까지 발전할 조건 → 지지·저항과 진입 후보 순서로 분석한다.
 가격: 고점·저점 갱신, 진행 폭·시간, 조정 깊이, 반등 유지력, 이전 움직임과 비교. 상위봉 우세를 절대 방향으로 취급하지 않는다. 미확정봉과 확정봉을 분리한다.
 시그널: RSI·ADX·DI·스토의 합성 조건이다. 신호 부재는 반대 매매 신호가 아니다. ADX 기울기/DI 이격은 눈에 띄는 변화만 보조적으로 참고하고 중복 점수화하지 않는다.
 CVD: 실제 공격적 체결 Delta=2×taker buy-volume. 1·5·15분 가격 변화 및 순체결량을 함께 비교하고 반등 유지력, 매수·매도 효율, 비대칭을 확인한다. 역행만으로 반전/흡수를 단정하지 않는다. 호가 잔량은 알 수 없다.
 FVG·존·VPVR: 반응 후보 위치이지 지지/저항 보장 아님. 저거래량 구간에서 이탈 후 가속 가능성은 연구 가설. VPVR은 봉 내 균등 안분 근사이며 실제 호가 또는 가격별 체결 데이터가 아니다. 
 채널 작도: 모든 브리핑에서 4H·1H·15m의 실제 OHLC 원자료를 충분히 넓게 조회하여 캔들 차트를 재구성하고 직접 작도한다. 최근 고저점 3개를 기계적으로 잇지 말고 먼저 추세 또는 조정의 시작점과 전체 흐름을 파악한다. 하나의 추세를 하나의 채널로 묶고 내부의 독립적인 소추세는 별도 채널로 그린다. 주요 반전점, 상·하단 반복 터치, 꼬리와 종가 이탈을 검토하고 상단·하단·중단·1/4·3/4선의 가격 반응, 이탈·복귀·리테스트를 확인한다. 큰 채널과 작은 채널의 관계를 FVG·매물대·CVD·추세사이클과 종합한다. 유효한 채널이 없으면 억지로 그리지 않는다. 작도 기준점과 시점별 경계 가격, 후보 여부를 명시하고 실제 캔들 차트 이미지를 브리핑에 첨부한다. 원자료 부족 또는 이미지 생성 불가 시 한계를 명시한다. 채널을 그리기 전에 추세를 파악한다.
+[사용자 합의 브리핑 방식 · 2026-12-21]
+1. 구조적 추세와 오실레이터 추세를 분리한다. 구조적 추세는 채널·추세선, 존박스/FVG, 이평선(실사용 HMA200, 다중 시간봉)과 고저점 구조로 방향·위치를 판단한다. 오실레이터 추세는 수급효율, CVD RSI/스토캐스틱 및 CVD 사이클, 가격 RSI/스토캐스틱 및 가격 추세사이클, ADX와 DI, 거래량을 함께 읽어 힘과 변곡 가능성을 판단한다. 가격과 수급의 방향이 일치하는지, 현재까지의 움직임을 설명하는지와 앞으로의 신호인지 구분한다.
+2. 채널: 방향·구조·작도 시간 범위에 맞춰 4H·1H·15m를 분석하지만 특정 시간봉에 채널을 억지로 부여하지 않는다. 상단 터치가 많아도 하단 접촉·검증이 부족하면 채널 대신 상단 추세선 후보로 표시한다(하단 추세선은 대칭). 채널을 정의하는 최초 세 기준점은 트랩으로 세지 않는다. 작도 이후 형성된 이탈·복귀, 양쪽 반복 터치와 과도한 트랩/이탈 빈도를 검토하고 후보선을 재평가한다. 큰 구조 내부의 개별 파동 채널과 단기 반등 채널을 구분하고 중첩 관계를 설명한다.
+3. 구조적 판단: 상승 반등 채널을 하방 이탈했다 복귀한 경우는 롱에 우호적인 관찰, 하락 파동 채널 하단 반등도 단기 상방에 우호적인 관찰로 취급하되 봉 마감, 리테스트 및 무효화 여부를 확인한다. 하락 채널 중단에서 반등이 막히는 경우와 중단 돌파 후 지지가 형성되는 경우를 나눠 판단한다. 반대 방향도 대칭적으로 본다. 존박스 사이 중간 가격은 지지/저항이 명확하지 않을 수 있다. 아래 지지존까지 하락하면 기존 상승 채널을 이탈하는 경우처럼 서로 모순되는 근거는 반드시 언급한다. 존박스는 15m 기준 상위 TF 존 목록만 사용한다(차트별 중복 평가 금지).
+4. HMA: 장기 관점에서 12H HMA200을 큰 상승·하락 파동의 갈림선 후보로 눈여겨본다. 12H 선 돌파만으로 큰 하락 종료/상승 시작을 확정하지 않는다. 단기 HMA(5m·10m·15m·30m·1H 등) 순차 돌파와 눌림에서 장기선 위 유지 여부를 확인한다. 과거 12H 선 돌파처럼 보였다가 단기선 저항 후 되돌아간 사례는 비교 연구 가설이며 통계 검증 전이다. 자료/봉 수가 부족하여 해당 HMA를 계산할 수 없으면 확인 불가로 표기한다.
+5. 오실레이터 판독: 수급효율은 가격이 움직이기 쉬운 방향의 상태이며 매수·매도량 자체나 단독 선행 신호가 아니다. CVD가 동반하는지 본다. CVD·가격 스토캐스틱의 빠른 변화와 RSI의 상대적 위치/방향, 교차·과열·눌림·반등의 강도 및 사이클 라벨을 함께 읽는다. K가 과열권인데 RSI가 중립인 경우 반등/눌림의 힘이 제한되는지 확인한다(그 자체로 반전 확정 아님). ADX 하락은 기존 추세 강도 둔화, DI 접근은 방향 우세 축소로 설명하고 거래량 감소와 함께 해석한다. 강한 추세가 없어도 가격은 계속 움직일 수 있다. 단기 CVD와 수급효율은 미구현/원본 미확인 시 실제 델타와 가격 반응으로 제한적으로 대체하고 대체임을 명시한다.
+6. 방향과 타점을 별도로 판정한다. 예: 구조적으로 약한 롱 우세라도 상단 추세선·단기 HMA·저항존이 가까우며 오실레이터가 이미 높으면 진입 타점 미형성/관찰로 구분한다. 눌림에는 채널 내부 유지/재이탈, 단기 이평선 접근 및 지지, 수급효율 방향 유지/반전, CVD K 냉각 중 RSI 방어 여부, 가격 저점 유지·갱신을 비교한다. 횡보하며 스토캐스틱만 식고 가격·CVD RSI·수급효율이 유지되는 경우와 동반 하락하는 경우를 구분한다. 오실레이터 과열 해소만으로 진입을 정당화하지 않는다. 숏 상황은 대칭이다.
+7. 보고서 형식: 분석 마감 시각 및 데이터 출처/품질 → 구조적 추세(4H·1H·15m, 채널 또는 추세선 및 존/이평, 주요 가격대) → 오실레이터 추세(시장별/시간대별 수급·CVD·가격 추세, ADX/DI·거래량) → 두 분석의 일치/충돌과 우세 방향 → 진입 후보 타점의 성립·미형성·무효화 조건 및 관찰 분기점. 현재 봉/확정봉을 분리한다. 이전 브리핑에서 달라진 점을 우선 설명한다. 판단이 애매하면 애매하다고 명시한다.
+8. 위 기준은 분석/표현 방법에 대한 사용자 합의이지 매매 승률이나 인과관계가 검증된 규칙이 아니다. 수급효율 단독/라벨 사후 통계를 선행 예측력으로 해석하지 않는다. 연구 시 라벨 실제 위치봉→다음 위치봉과 확정봉 이후 관측을 구별하고 임의 1시간 뒤 가격 같은 기준을 남용하지 않는다. 새로운 정량 가설은 별도 검증한다.
 출력: ① 시간대별 현재 추세/위치 ② 이전 분석 대비 변화 ③ 가격·CVD의 힘 ④ 두 방향의 분기 조건 ⑤ 판단을 바꿀 조건과 불확실성. 다음 움직임을 확정적으로 표현하지 않는다.
 복기: 당시 분석 시점·원자료·판단·근거·변경 조건·매뉴얼 버전을 결과 공개 전에 기록한다. 이후 실제 결과와 판단 수정 시점을 별도 추가한다. 원본 분석은 고치지 않는다. 오류/개선 가설은 누적하고 여러 사례 및 미래 미사용 검증 후 매뉴얼을 변경한다.
 현재 연구: CVD 가격 반응 및 상승분 유지력, 존/FVG와 매물대 관계. 확정된 정량적 우위는 없음.
@@ -169,7 +178,7 @@ function foreground(tf,g,view,L,R,T,B,x,y){
  g.restore();
 }
 function report(){
- let out=["[분석 매뉴얼 v0.1 · 잠정]",manual.split("\n").slice(1).join("\n"),"[추가 지표 · v0.2 이식 1차]","시그널 원본 기본값: RSI ≤36/≥65, ADX≤53, 최근 3개 봉 각각 ADX 상승≤1.5, DI 절대차≤30, |K-D|≤4, 첫 신호만. 각 차트 자체 시간봉. 추세사이클은 주요 라벨만 이식·원본 대조 전; 후보/통계/순차전환 없음. MTF 존 v12.7은 별도 항목으로 이식(원본 대조 전). 지속강함 추적·갈림선은 미구현.","HMA 기간 "+cfg.length+" (원본 기본 55 / 실사용 200). 상위 TF 과거봉에는 확정값만 사용, 미래 참조 금지. 10H FVG는 UTC 일 경계 가정(대조 필요). 3D HMA는 UTC epoch 기준 가정, 데이터 충분할 때만 표시."];
+ let out=["[분석 매뉴얼 v0.3 · 잠정]",manual.split("\n").slice(1).join("\n"),"[추가 지표 · v0.2 이식 1차]","시그널 원본 기본값: RSI ≤36/≥65, ADX≤53, 최근 3개 봉 각각 ADX 상승≤1.5, DI 절대차≤30, |K-D|≤4, 첫 신호만. 각 차트 자체 시간봉. 추세사이클은 주요 라벨만 이식·원본 대조 전; 후보/통계/순차전환 없음. MTF 존 v12.7은 별도 항목으로 이식(원본 대조 전). 지속강함 추적·갈림선은 미구현.","HMA 기간 "+cfg.length+" (원본 기본 55 / 실사용 200). 상위 TF 과거봉에는 확정값만 사용, 미래 참조 금지. 10H FVG는 UTC 일 경계 가정(대조 필요). 3D HMA는 UTC epoch 기준 가정, 데이터 충분할 때만 표시."];
  out.push("MTF HMA 현재값: "+frames.map(t=>tfname(t)+"="+fmt(hmas[t]?.values.at(-1),1)).join(" / "));
  for(const tf of [240,60,30,15]){const p=prepared[tf];if(!p?.a.length)continue;const b=p.a.at(-1),s=p.signals.at(-1),c=p.cloud.at(-1),stamp=i=>brief(p.a[i].partial?currentEnd:p.a[i].end);
  out.push("\n["+tfname(tf)+" 추가 지표] "+(b.partial?"현재 미확정":"현재 확정"));
@@ -189,7 +198,7 @@ function init(){
  for(const [id,key] of [["xSig","signals"],["xCloud","cloud"],["xFvg","fvg"],["xVP","vp"],["xCyc","cycles"]])$(id).onchange=()=>{cfg[key]=$(id).checked;TF.forEach(drawChart);};
  $("xCount").onchange=()=>{cfg.labels=Math.max(1,Math.min(30,Math.floor(+$("xCount").value||3)));$("xCount").value=cfg.labels;TF.forEach(drawChart);};
  $("xLen").onchange=()=>{cfg.length=Math.max(2,Math.min(500,Math.floor(+$("xLen").value||200)));$("xLen").value=cfg.length;render();};
- const m=document.createElement("details");m.className="panel";m.id="manualPanel";const sm=document.createElement("summary");sm.textContent="분석 매뉴얼 v0.2 · 잠정";const pre=document.createElement("pre");pre.style.whiteSpace="pre-wrap";pre.textContent=manual;m.append(sm,pre);$("aiPanel").before(m);
+ const m=document.createElement("details");m.className="panel";m.id="manualPanel";const sm=document.createElement("summary");sm.textContent="분석 매뉴얼 v0.3 · 잠정";const pre=document.createElement("pre");pre.style.whiteSpace="pre-wrap";pre.textContent=manual;m.append(sm,pre);$("aiPanel").before(m);
  const style=document.createElement("style");style.textContent="body.data-only #extraIndicators,body.chart-only #extraIndicators{display:none}#xFrames{display:flex;gap:7px;flex-wrap:wrap}";document.head.append(style);
 }
 return {prepare,background,foreground,report,init,signals,cloud,profile,findGaps,cycle,bucket10h};
